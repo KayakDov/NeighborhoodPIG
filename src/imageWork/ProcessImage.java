@@ -135,7 +135,7 @@ public class ProcessImage {
     }
 
     /**
-     * Gets all the image files in the proffered directory.
+     * Gets image files in filename order, comparing digit runs numerically.
      *
      * @param parentDirectory The directory with the desired image files.
      * @return All the image files in the directory.
@@ -149,8 +149,65 @@ public class ProcessImage {
         if (imageFiles == null || imageFiles.length == 0) {
             throw new IllegalArgumentException("No image files found in the specified folder.");
         }
-        Arrays.sort(imageFiles);
+        Arrays.sort(imageFiles, (first, second) ->
+                compareImageNames(first.getName(), second.getName()));
         return imageFiles;
+    }
+
+    private static int compareImageNames(String first, String second) {
+        int firstIndex = 0;
+        int secondIndex = 0;
+
+        while (firstIndex < first.length() && secondIndex < second.length()) {
+            char firstChar = first.charAt(firstIndex);
+            char secondChar = second.charAt(secondIndex);
+            if (isAsciiDigit(firstChar) && isAsciiDigit(secondChar)) {
+                int firstEnd = endOfDigits(first, firstIndex);
+                int secondEnd = endOfDigits(second, secondIndex);
+                int firstSignificant = skipLeadingZeros(first, firstIndex, firstEnd);
+                int secondSignificant = skipLeadingZeros(second, secondIndex, secondEnd);
+
+                // Compare the digit strings without converting them to bounded integers.
+                int order = Integer.compare(firstEnd - firstSignificant, secondEnd - secondSignificant);
+                if (order == 0) {
+                    order = first.substring(firstSignificant, firstEnd)
+                            .compareTo(second.substring(secondSignificant, secondEnd));
+                }
+                if (order != 0) {
+                    return order;
+                }
+                firstIndex = firstEnd;
+                secondIndex = secondEnd;
+            } else {
+                if (firstChar != secondChar) {
+                    return Character.compare(firstChar, secondChar);
+                }
+                firstIndex++;
+                secondIndex++;
+            }
+        }
+
+        int order = Integer.compare(first.length() - firstIndex, second.length() - secondIndex);
+        // Break ties deterministically when names differ only in zero padding.
+        return order != 0 ? order : first.compareTo(second);
+    }
+
+    private static int endOfDigits(String name, int index) {
+        while (index < name.length() && isAsciiDigit(name.charAt(index))) {
+            index++;
+        }
+        return index;
+    }
+
+    private static int skipLeadingZeros(String name, int index, int end) {
+        while (index < end && name.charAt(index) == '0') {
+            index++;
+        }
+        return index;
+    }
+
+    private static boolean isAsciiDigit(char character) {
+        return character >= '0' && character <= '9';
     }
 
 }
