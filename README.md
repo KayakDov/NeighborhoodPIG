@@ -187,6 +187,35 @@ Beyond speed, Neighborhood PIG extends its capabilities to the third dimension. 
 *Figure 10: A plot comparing the runtime of OrientationJ and Neighborhood PIG for 2D images as a function of the number of images, demonstrating Neighborhood PIG's performance advantage.*
 
 ---
+## Standalone command line
+
+Build with `ant jar`, then pass one UTF-8 JSON file to the standalone launcher:
+
+```sh
+java -jar dist/NeighborhoodPIG.jar examples/op1.json
+```
+
+[examples/op1.json](examples/op1.json) reproduces the DIADEM OP_1 pilot with a 13 × 13 × 5 voxel neighborhood, a Z multiplier of 3.03, XY stride 2 and one smoothing pass. Put the numbered TIFF slices in the example's `image_directory`. The example writes the raw vector and coherence tables to `results/OP_1`. Relative paths for the input and vector export are resolved from the JSON file's directory. The existing PNG and TIFF renderers write images under `N_PIG_images` in the process working directory.
+
+| JSON field | Type and use |
+| --- | --- |
+| `image_directory`, `depth` | Directory of image slices in natural filename order and positive integer slices per frame. Use depth 1 for 2D. |
+| `save_format` | One of `"txt"`, `"png"`, `"tiff"`, or `"fiji"`. Raw text export is enabled by setting `vector_directory`. |
+| `radius_xy` | Nonnegative integer XY neighborhood radius. |
+| `radius_z`, `z_multiplier` | Required for 3D. Nonnegative integer Z radius and positive Z-to-XY spacing ratio. |
+| `heatmap`, `coherence` | Boolean image output switches. |
+| `vector_field` | One of `"None"`, `"Basic"`, or `"Color"` for the rendered vector field. |
+| `vector_directory` | Optional directory for raw vectors and coherence. Omit or use `null` to disable. |
+| `vector_spacing_xy`, `vector_magnitude` | Required for Basic and Color. Integers of at least 2. |
+| `vector_spacing_z` | Required for a 3D Basic or Color field. Integer of at least 2. |
+| `overlay` | Required for a 2D Basic or Color field. When true, XY spacing must equal XY downsampling. |
+| `downsample_xy`, `downsample_z` | Positive integer output strides. Supply the Z stride only for 3D. |
+| `smoothing_passes` | Nonnegative integer neighborhood-sum pass setting (the GUI's “# Smoothing Passes”). |
+
+Supply each applicable field once. Omit fields specific to a different dimension or rendering mode. JSON object keys may appear in any order. For a 2D run with the example settings, set `depth` to 1 and remove `radius_z`, `z_multiplier`, and `downsample_z`. Scripts that launch a Java process can write the object using Python's `json.dump` and pass its path as the sole application argument. Fiji's macro entry point is documented below.
+
+The standalone reader uses the bundled [minimal-json 0.9.5](https://github.com/ralfstx/minimal-json/tree/0.9.5) library, compiled from its tagged Java sources for Java 8. Its MIT license is included in the dependency JAR.
+
 ## Running Neighborhood PIG Programmatically (from Macros or Scripts)
 
 Beyond interacting with the plugin through its graphical dialog boxes, Neighborhood PIG can also be called directly from ImageJ/Fiji macros or other scripts (e.g., Python, JavaScript) using a string of parameters. This is particularly useful for automating workflows or running batch analyses.
@@ -204,7 +233,7 @@ Parameters are ordered sequentially. If a parameter is "omitted," it means it is
 ---
 ### 📦 Full List of UserInput Parameters
 
-Neighborhood PIG expects the following command-line arguments after the image path and depth. Their inclusion depends on the image dimensionality and selected features.
+The Fiji macro entry point takes a positional parameter string for the active image. Their inclusion depends on the image dimensionality and selected features.
 
 | Position | Parameter Name | Type | Description | Use When |
 | :------- | :------------- | :--- | :---------- | :------- |

@@ -1,0 +1,15 @@
+{
+  "image_directory": "../images/input/Olfactory Projection Fibers/Image Stacks/OP_1",
+  "depth": 60,
+  "save_format": "txt",
+  "radius_xy": 6,
+  "radius_z": 2,
+  "z_multiplier": 3.03,
+  "heatmap": false,
+  "vector_field": "None",
+  "coherence": false,
+  "vector_directory": "../results/OP_1",
+  "downsample_xy": 2,
+  "downsample_z": 1,
+  "smoothing_passes": 1
+}
