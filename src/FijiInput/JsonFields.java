@@ -1,4 +1,4 @@
-package fijiPlugin;
+package FijiInput;
 
 import com.eclipsesource.json.Json;
 import com.eclipsesource.json.JsonObject;

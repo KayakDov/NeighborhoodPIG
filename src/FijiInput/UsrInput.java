@@ -7,6 +7,8 @@ import ij.IJ;
 import ij.ImagePlus;
 import ij.process.ImageConverter;
 import imageWork.MyImagePlus;
+import imageWork.ProcessImage;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Objects;
@@ -234,6 +236,37 @@ public class UsrInput {
                 filter,
                 defaultTolerance
         );
+    }
+
+    /**
+     * @brief Builds analysis input from a standalone JSON file and its image slices.
+     * @param file Path to the UTF-8 configuration. Relative image and raw export
+     *             directories resolve from the directory containing this file.
+     * @return Input containing the loaded stack and the validated analysis settings.
+     * @throws IOException If the configuration file cannot be opened or read.
+     * @throws IllegalArgumentException If the configuration is invalid or the
+     *         image directory is missing or contains no supported slices.
+     * @see #fromJson(StandaloneConfig)
+     */
+    public static UsrInput fromJson(Path file) throws IOException {
+        return fromJson(StandaloneConfig.read(file));
+    }
+
+    /**
+     * @brief Builds analysis input from settings already read from JSON.
+     * @param config Validated configuration. The standalone launcher also uses
+     *               its save format to present the results.
+     * @return Input for a freshly opened stack, grouped by the configured frame depth.
+     * @throws IllegalArgumentException If the image directory is missing or
+     *         contains no supported slices.
+     */
+    public static UsrInput fromJson(StandaloneConfig config) {
+        ImagePlus image = ProcessImage.getImagePlus(config.imageDirectory.toString(), config.depth);
+        NeighborhoodDim neighborhood = new NeighborhoodDim(config.radiusXY, config.radiusZ, config.zMultiplier);
+        StandaloneConfig.VectorRendering vectors = config.rendering;
+        return new UsrInput(image, neighborhood, config.heatmap, vectors.mode, config.coherence,
+                config.vectorDirectory, vectors.overlay, vectors.magnitude, vectors.spacingXY, vectors.spacingZ,
+                config.downsampleXY, config.downsampleZ, config.smoothingPasses, defaultTolerance);
     }
 
     /**

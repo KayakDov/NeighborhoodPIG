@@ -1,5 +1,6 @@
 package fijiPlugin;
 
+import FijiInput.StandaloneConfig;
 import FijiInput.UsrDialog;
 import FijiInput.UsrInput;
 import ij.IJ;
@@ -67,7 +68,7 @@ public class FijiPlugin implements PlugIn {
      * java -jar dist/NeighborhoodPIG.jar examples/op1.json
      * @endcode
      * @param args Exactly one element, the path to the configuration file.
-     * @see StandaloneConfig
+     * @see UsrInput#fromJson(StandaloneConfig)
      */
     public static void main(String[] args) {
         if (args.length != 1) {
@@ -75,7 +76,9 @@ public class FijiPlugin implements PlugIn {
             System.exit(2);
         }
         try {
-            StandaloneConfig.read(Paths.get(args[0])).run();
+            StandaloneConfig config = StandaloneConfig.read(Paths.get(args[0]));
+            UsrInput input = UsrInput.fromJson(config);
+            new Launcher(input, config.saveFormat).run();
         } catch (IOException | IllegalArgumentException ex) {
             System.err.println(args[0] + ": " + ex.getMessage());
             System.exit(2);
