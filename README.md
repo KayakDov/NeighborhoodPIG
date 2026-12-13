@@ -2,7 +2,7 @@
 
 Neighborhood PIG (Pixel Intensity Gradient) is a Fiji plugin designed to analyze image orientation in two and three dimensions, offering a simplified approach similar to OrientationJ with a focus on core functionality. Unlike OrientationJ, Neighborhood PIG uses and requires a GPU. Future versions will hopefully be GPU optional.
 
-This tutorial will guide you through its installation, usage, and interpretation of its outputs.
+This tutorial will guide you through its installation, usage, and interpretation of its outputs. For terminal use, see the [standalone command line](#standalone-command-line).
 
 **Note:** For those unfamiliar with Fiji, it's a distribution of ImageJ, a powerful open-source image processing package. You can download Fiji from the official website: [https://imagej.net/software/fiji/](https://imagej.net/software/fiji/)
 
@@ -189,91 +189,81 @@ Beyond speed, Neighborhood PIG extends its capabilities to the third dimension. 
 ---
 ## Standalone command line
 
-Build with `ant jar`, then pass one UTF-8 JSON file to the standalone launcher:
+From the repository root, build the JAR and pass it one UTF-8 JSON file. The file contains all analysis settings. Keep the generated `dist/lib/` directory beside the JAR.
 
 ```sh
+ant jar
 java -jar dist/NeighborhoodPIG.jar examples/op1.json
 ```
 
-[examples/op1.json](examples/op1.json) reproduces the DIADEM OP_1 pilot with a 13 × 13 × 5 voxel neighborhood, a Z multiplier of 3.03, XY stride 2 and one smoothing pass. Put the numbered TIFF slices in the example's `image_directory`. The example writes the raw vector and coherence tables to `results/OP_1`. Relative paths for the input and vector export are resolved from the JSON file's directory. The existing PNG and TIFF renderers write images under `N_PIG_images` in the process working directory.
+For the 3D DIADEM OP_1 example, set `image_directory` to the folder containing the 60 numbered TIFF slices. The example uses a 13 × 13 × 5 voxel neighborhood, a Z-to-XY spacing ratio of 3.03, an XY stride of 2 and one smoothing pass. With the example paths, the raw vector and coherence tables are written to `results/OP_1/` in the repository. [OP_1 configuration](examples/op1.json)
 
-| JSON field | Type and use |
-| --- | --- |
-| `image_directory`, `depth` | Directory of image slices in natural filename order and positive integer slices per frame. Use depth 1 for 2D. |
-| `save_format` | One of `"txt"`, `"png"`, `"tiff"`, or `"fiji"`. Raw text export is enabled by setting `vector_directory`. |
-| `radius_xy` | Nonnegative integer XY neighborhood radius. |
-| `radius_z`, `z_multiplier` | Required for 3D. Nonnegative integer Z radius and positive Z-to-XY spacing ratio. |
-| `heatmap`, `coherence` | Boolean image output switches. |
-| `vector_field` | One of `"None"`, `"Basic"`, or `"Color"` for the rendered vector field. |
-| `vector_directory` | Optional directory for raw vectors and coherence. Omit or use `null` to disable. |
-| `vector_spacing_xy`, `vector_magnitude` | Required for Basic and Color. Integers of at least 2. |
-| `vector_spacing_z` | Required for a 3D Basic or Color field. Integer of at least 2. |
-| `overlay` | Required for a 2D Basic or Color field. When true, XY spacing must equal XY downsampling. |
-| `downsample_xy`, `downsample_z` | Positive integer output strides. Supply the Z stride only for 3D. |
-| `smoothing_passes` | Nonnegative integer neighborhood-sum pass setting (the GUI's “# Smoothing Passes”). |
+For a 2D example using the included test image, save this as `run-2d.json` in the repository root and run `java -jar dist/NeighborhoodPIG.jar run-2d.json`.
 
-Supply each applicable field once. Omit fields specific to a different dimension or rendering mode. JSON object keys may appear in any order. For a 2D run with the example settings, set `depth` to 1 and remove `radius_z`, `z_multiplier`, and `downsample_z`. Scripts that launch a Java process can write the object using Python's `json.dump` and pass its path as the sole application argument. Fiji's macro entry point is documented below.
+```json
+{
+  "image_directory": "images/input/SingleTest",
+  "depth": 1,
+  "save_format": "png",
+  "radius_xy": 6,
+  "heatmap": true,
+  "vector_field": "None",
+  "coherence": true,
+  "downsample_xy": 1,
+  "smoothing_passes": 1
+}
+```
 
-The standalone reader uses the bundled [minimal-json 0.9.5](https://github.com/ralfstx/minimal-json/tree/0.9.5) library, compiled from its tagged Java sources for Java 8. Its MIT license is included in the dependency JAR.
+Relative paths in `image_directory` and `vector_directory` start in the JSON file's directory. Rendered PNG and TIFF images go under `N_PIG_images/` in the working directory where Java was started.
+
+| JSON field | Value | When to supply it |
+| --- | --- | --- |
+| `image_directory` | Directory of individual image slices. Numbered names sort naturally, e.g. `slice2.tif` before `slice10.tif`. | Always |
+| `depth` | Positive integer Z slices per frame. Use 1 for 2D. The slice count should be a multiple of the depth. | Always |
+| `save_format` | `"png"` or `"tiff"` saves rendered images, `"fiji"` displays them, and `"txt"` selects a run without rendered image files. | Always |
+| `radius_xy` | Nonnegative integer radius in pixels along X and Y. | Always |
+| `radius_z`, `z_multiplier` | Nonnegative integer radius in slices and positive Z-to-XY voxel spacing ratio, respectively. | 3D |
+| `heatmap`, `coherence` | JSON booleans selecting the orientation and coherence images, respectively. | Always |
+| `vector_field` | `"None"`, `"Basic"` or `"Color"`. | Always |
+| `vector_directory` | Raw vector and coherence text export directory, independent of image output switches and format. | Optional. Omit or use `null` to disable. |
+| `vector_spacing_xy`, `vector_magnitude` | Integers of at least 2 giving the spacing and length of drawn vectors. | Basic or Color |
+| `vector_spacing_z` | Integer of at least 2 giving Z spacing of drawn vectors. | 3D Basic or Color |
+| `overlay` | JSON boolean. When true, `downsample_xy` must equal `vector_spacing_xy`. | 2D Basic or Color |
+| `downsample_xy` | Positive integer analysis stride along X and Y. | Always |
+| `downsample_z` | Positive integer analysis stride along Z. | 3D |
+| `smoothing_passes` | Nonnegative integer neighborhood-sum pass setting. Both 0 and 1 perform one pass. | Always |
+
+Field order is arbitrary. Supply each required field once and omit inapplicable fields. Names and enum values are case-sensitive. Invalid configurations are reported on standard error with exit status 2.
+
+The JAR uses minimal-json 0.9.5. Its MIT license is included in the bundled dependency. [minimal-json source](https://github.com/ralfstx/minimal-json/tree/0.9.5)
 
 ## Running Neighborhood PIG Programmatically (from Macros or Scripts)
 
-Beyond interacting with the plugin through its graphical dialog boxes, Neighborhood PIG can also be called directly from ImageJ/Fiji macros or other scripts (e.g., Python, JavaScript) using a string of parameters. This is particularly useful for automating workflows or running batch analyses.
+Inside Fiji, `run("Neighborhood PIG", options)` operates on the active image. Separate the following tokens with single spaces, in the order shown. Skip rows that do not apply. A macro that passes an empty string opens the dialog.
 
-The plugin's `run()` method expects a single string argument containing all the necessary parameters, space-separated. Your `UserInput.fromStrings()` method is designed to parse this string.
+| Token, in reading order | Value | When to include it |
+| --- | --- | --- |
+| XY radius | Nonnegative integer | Always |
+| Z radius, then Z-to-XY spacing ratio | Nonnegative integer, then positive number | 3D |
+| Heatmap, vector field, coherence | Boolean, then `None`, `Basic` or `Color`, then boolean | Always |
+| Raw export | A directory path containing no spaces, or `false` to disable | Always |
+| XY vector spacing | Integer of at least 2 | Basic or Color |
+| Z vector spacing | Integer of at least 2 | 3D Basic or Color |
+| Vector length | Integer of at least 2 | Basic or Color |
+| Overlay | Boolean | 2D Basic or Color |
+| XY stride | Positive integer. For an overlay, enter the same value as the XY vector spacing. | Always |
+| Z stride | Positive integer | 3D |
+| Smoothing passes | Nonnegative integer | Always |
 
-### Understanding the Parameter String
-
-The `run()` method uses the `UserInput.fromStrings()` method, which expects a space-separated string of values in a very specific order. The order and type of parameters depends on whether your image is 2D (single slice) or 3D (multiple slices).
-
-**General Structure of the Parameter String:**
-
-Parameters are ordered sequentially. If a parameter is "omitted," it means it is not included in the string at all, and the subsequent parameters shift their position.
-
----
-### 📦 Full List of UserInput Parameters
-
-The Fiji macro entry point takes a positional parameter string for the active image. Their inclusion depends on the image dimensionality and selected features.
-
-| Position | Parameter Name | Type | Description | Use When |
-| :------- | :------------- | :--- | :---------- | :------- |
-| 1 | `xy_radius` | `int` | Radius of the XY neighborhood (e.g., 10). | Always |
-| 2 | `z_radius` | `int` | Radius in the Z-direction (e.g., 3). | Only if `depth > 1` |
-| 3 | `z_axis_multiplier` | `float` | Relative spacing between Z-slices (e.g., 2.0 = Z spacing is twice XY spacing). | Only if `depth > 1` |
-| 4 | `generate_heatmap` | `boolean` | Whether to generate a heatmap showing orientation. | Always |
-| 5 | `generate_vector_field` | `boolean` | Whether to generate a nematic vector field. | Always |
-| 6 | `generate_coherence` | `boolean` | Whether to generate a coherence heatmap. | Always |
-| 7 | `save_raw_vectors` | `boolean` | Whether to save raw eigenvector data to a text file (`.txt`). This generates a file for each frame (e.g., `frame_0.txt`). | Always |
-| 8 | `vector_field_spacing_xy` | `int` | Space between vectors in the XY plane. | If `generate_vector_field == true` |
-| 9 | `vector_field_spacing_z` | `int` | Space between vectors in the Z-direction. | If `generate_vector_field == true` AND `depth > 1` |
-| 10 | `vector_field_magnitude` | `int` | Length of the vectors. | If `generate_vector_field == true` |
-| 11 | `overlay_vector_field` | `boolean` | Whether to overlay vectors on the original image (2D only). | If 2D and `generate_vector_field == true` |
-| 12 | `downsample_factor_xy` | `int` | Downsample factor for all outputs. If overlay = true, must equal `vector_field_spacing_xy`. | Always |
-| 13 | `downsample_factor_z` | `int` | Downsample factor for all outputs in Z-direction. | Only if `depth > 1` |
-
----
-### Examples:
-
-#### Example 1: 2D Image (Single Slice) - Generate Heatmap and Vector Field with Overlay
-
-Let's say you have a 2D image (e.g., Figure 1: Donut). You want:
-* `neighborhood_xy_radius`: 10
-* `generate_heatmap`: true
-* `generate_vector_field`: true
-* `generate_coherence`: false
-* `save_raw_vectors`: false
-* `vector_field_spacing_xy`: 15
-* `vector_field_magnitude`: 10
-* `overlay_vector_field`: true (since it's a 2D image)
-* `downsample_factor_xy`: This will be set to `vector_field_spacing_xy` (15) because `overlay_vector_field` is `true`.
-* `downsample_factor_z`: 1 (implicitly for 2D images, or explicitly if needed for the general macro structure).
-
-The string for `UserInput` would be:
-`"10 true true false false 15 10 true 15 1"`
-
-**Fiji Macro Example:**
+This macro creates a 2D image, renders a heatmap and overlays a basic vector field. The two `15` values set vector spacing and XY stride. The final `1` selects one smoothing pass.
 
 ```ijm
-// Open your 2D image first
-open("path/to/your/donut_image.tif");
-run("Neighborhood PIG", "10 true true false false 15 10 true 15 1");
+newImage("Example", "8-bit ramp", 64, 64, 1);
+run("Neighborhood PIG", "10 true Basic false false 15 10 true 15 1");
+```
+
+With an OP_1 volume already open in Fiji, this macro exports raw tables to the `vectors` directory using the pilot's analysis settings.
+
+```ijm
+run("Neighborhood PIG", "6 2 3.03 false None false vectors 2 1 1");
+```

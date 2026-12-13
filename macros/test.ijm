@@ -32,24 +32,5 @@ run("Properties...", "channels=" + nChannels +
                       " unit=pixel pixel_width=1.0 pixel_height=1.0 voxel_depth=1.0 frame_interval=1.0");
 
 
-/*// --- 4. Run Neighborhood PIG Plugin ---
-xyR = 5;
-zR = 5;
-zSpacingMultiplier = 1.0;
-generateHeatmap = true;
-generateVectorField = false;
-generateCoherence = true;
-downsampleFactor = 1;
-
-params = xyR + " " +
-         zR + " " +
-         zSpacingMultiplier + " " +
-         generateHeatmap + " " +
-         generateVectorField + " " +
-         generateCoherence + " " +
-         downsampleFactor;
-
-print("Running Neighborhood PIG with parameters: " + params);
-run("Neighborhood PIG", params);
-print("Macro finished.");
-*/
+// Uncomment the following line to render the 3D orientation and coherence images.
+// run("Neighborhood PIG", "5 5 1.0 true None true false 1 1 1");

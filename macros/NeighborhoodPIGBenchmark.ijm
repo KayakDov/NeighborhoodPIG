@@ -1,5 +1,5 @@
 // ─────────────────── USER‑ADJUSTABLE SETTINGS ───────────────────
-tensor     = 15;              // OrientationJ tensor parameter
+tensor     = 15;              // XY neighborhood radius in pixels
 increment  = 5;              // How many extra slices per iteration (5 → 5,10,15…)
 start      = 530;
 inputDir   = "/home/dov/projects/NieghborhoodPIG/images/input/misize/";
@@ -20,10 +20,10 @@ for (size = start; size <= total; size += increment) {
     sliceCount  = nSlices;    // Should equal 'size'
     run("Stack to Hyperstack...", "order=xyczt(default) channels=1 slices=1 frames=" + size + " display=Color");
 
-    // ── RUN ORIENTATIONJ AND TIME IT ──
+    // ── RUN NEIGHBORHOOD PIG AND TIME IT ──
     startTime = getTime();
     
-    run("Neighborhood PIG", tensor +" true false false 1");
+    run("Neighborhood PIG", tensor + " true None false false 1 1");
     elapsed = getTime() - startTime;
 
     // ── CLEAN‑UP ──

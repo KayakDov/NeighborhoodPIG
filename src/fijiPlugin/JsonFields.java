@@ -13,11 +13,25 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** @brief Reads named, typed fields from one standalone JSON configuration. */
+/**
+ * @brief Reads named values from the top-level object of a run configuration.
+ *
+ * Each typed accessor consumes one required field. After reading the fields
+ * that apply to the selected image and outputs, call requireAllConsumed() to
+ * catch misspellings and settings supplied for a different mode.
+ */
 final class JsonFields {
+    /** Fields still available to the reader, in file order for diagnostics. */
     private final Map<String, JsonValue> remaining = new LinkedHashMap<>();
 
-    /** @brief Reads a UTF-8 JSON object and rejects duplicate field names. */
+    /**
+     * @brief Opens a UTF-8 configuration and indexes its top-level fields.
+     * @param file Path to the JSON file.
+     * @return A reader with all top-level fields available.
+     * @throws IOException If the file cannot be opened or read.
+     * @throws IllegalArgumentException If the JSON is malformed, the root is
+     *         not an object, or a field name appears more than once.
+     */
     static JsonFields read(Path file) throws IOException {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             JsonValue value = Json.parse(reader);
@@ -30,6 +44,11 @@ final class JsonFields {
         }
     }
 
+    /**
+     * @brief Indexes members by name for lookup in any order.
+     * @param object Parsed top-level configuration object.
+     * @throws IllegalArgumentException If two members have the same name.
+     */
     private JsonFields(JsonObject object) {
         for (JsonObject.Member member : object) {
             if (remaining.put(member.getName(), member.getValue()) != null) {
@@ -38,6 +57,12 @@ final class JsonFields {
         }
     }
 
+    /**
+     * @brief Removes a required field from the set of unread fields.
+     * @param name Exact JSON member name.
+     * @return The supplied JSON value, including an explicit JSON null.
+     * @throws IllegalArgumentException If the field is missing or already read.
+     */
     private JsonValue take(String name) {
         JsonValue value = remaining.remove(name);
         if (value == null) {
@@ -46,7 +71,12 @@ final class JsonFields {
         return value;
     }
 
-    /** @brief Reads a nonempty JSON string. */
+    /**
+     * @brief Reads a string while preserving spaces in directory names.
+     * @param name Required string field.
+     * @return The original string, including any surrounding whitespace.
+     * @throws IllegalArgumentException If missing, blank, or a different type.
+     */
     String string(String name) {
         JsonValue value = take(name);
         if (!value.isString() || value.asString().trim().isEmpty()) {
@@ -55,7 +85,12 @@ final class JsonFields {
         return value.asString();
     }
 
-    /** @brief Reads a boolean literal. */
+    /**
+     * @brief Reads a JSON boolean literal.
+     * @param name Required boolean field.
+     * @return The supplied true or false value.
+     * @throws IllegalArgumentException If the field is missing or is not a boolean.
+     */
     boolean bool(String name) {
         JsonValue value = take(name);
         if (!value.isBoolean()) {
@@ -64,7 +99,13 @@ final class JsonFields {
         return value.asBoolean();
     }
 
-    /** @brief Reads a whole number in the supported integer range. */
+    /**
+     * @brief Reads an exact whole number within a field's allowed range.
+     * @param name Required numeric field.
+     * @param minimum Inclusive lower bound.
+     * @return The exact integer, up to Integer.MAX_VALUE.
+     * @throws IllegalArgumentException If missing, nonnumeric, fractional, or out of range.
+     */
     int integer(String name, int minimum) {
         JsonValue value = take(name);
         if (value.isNumber()) {
@@ -80,7 +121,12 @@ final class JsonFields {
         throw new IllegalArgumentException(name + " must be an integer >= " + minimum + ".");
     }
 
-    /** @brief Reads a finite positive number, such as a relative voxel spacing. */
+    /**
+     * @brief Reads a strictly positive, finite number for a scale factor.
+     * @param name Required numeric field.
+     * @return Its value as a double.
+     * @throws IllegalArgumentException If missing, nonnumeric, or outside that range.
+     */
     double positiveNumber(String name) {
         JsonValue value = take(name);
         double number = value.isNumber() ? value.asDouble() : Double.NaN;
@@ -90,7 +136,12 @@ final class JsonFields {
         return number;
     }
 
-    /** @brief Consumes an omitted or explicitly null optional field. */
+    /**
+     * @brief Tests for an omitted or explicitly null optional field.
+     * @param name Optional field to inspect.
+     * @return True for an absent field or an explicit null. A null is consumed.
+     *         False leaves the supplied value available to a typed accessor.
+     */
     boolean absentOrNull(String name) {
         JsonValue value = remaining.get(name);
         if (value != null && !value.isNull()) {
@@ -100,7 +151,10 @@ final class JsonFields {
         return true;
     }
 
-    /** @brief Rejects unsupported keys, including settings inapplicable to this run. */
+    /**
+     * @brief Checks that the configuration used every supplied field.
+     * @throws IllegalArgumentException If any unknown or inapplicable keys remain.
+     */
     void requireAllConsumed() {
         if (!remaining.isEmpty()) {
             throw new IllegalArgumentException("Unknown or inapplicable fields: " + remaining.keySet());

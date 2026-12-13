@@ -13,10 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * This class encapsulates user input parameters obtained from a dialog box. It
- * stores settings for neighborhood dimensions, output options (heatmap, vector
- * field, coherence), vector field spacing and magnitude, and tolerance.
- *
+ * @brief Analysis settings shared by the Fiji dialog, Fiji macros and standalone JSON runs.
  * @author E. Dov Neimand
  */
 public class UsrInput {
@@ -37,7 +34,7 @@ public class UsrInput {
     public final boolean heatMap;
 
     /**
-     * A boolean indicating whether to generate a vector field.
+     * Rendering mode for the vector field.
      */
     public final VF vectorField;
 
@@ -52,7 +49,7 @@ public class UsrInput {
     public final boolean coherence;
 
     /**
-     * A boolean indicating whether to save the computed vectors to a file.
+     * Directory for the raw vector and coherence tables, when requested.
      */
     public final Optional<Path> saveDatToDir;
 
@@ -100,10 +97,9 @@ public class UsrInput {
      * @param img The image to be analyzed.
      * @param neighborhoodSize The dimensions of the neighborhood.
      * @param heatMap Whether to generate a heatmap.
-     * @param vectorField Whether to generate a vector field.
+     * @param vectorField Rendering mode for the vector field.
      * @param useCoherence Whether to generate coherence information.
-     * @param saveDatToDir Whether to save the computed vectors to a file. Set
-     * this to null if the vectors should not ve saved to a .dat file.
+     * @param saveDatToDir Directory for raw export, or an empty optional to disable it.
      * @param vfOverlay true if the vector field should overlay the image, false
      * if it should not, absent if this is not a 2d image with a request for a
      * vector field.
@@ -113,6 +109,7 @@ public class UsrInput {
      * @param downSampleFactorXY The downsample factor for XY dimensions.
      * @param vfSpacingZ The spacing between vectors in the Z dimension.
      * @param downSampleFactorZ The downsample factor for Z dimension.
+     * @param filter Neighborhood-sum pass setting.
      */
     public UsrInput(ImagePlus img, NeighborhoodDim neighborhoodSize, boolean heatMap, VF vectorField,
             boolean useCoherence, Optional<Path> saveDatToDir, Optional<Boolean> vfOverlay,
@@ -167,59 +164,18 @@ public class UsrInput {
     }
 
     /**
-     * Constructs a {@code UserInput} object by parsing an array of strings.
-     * This method is useful for loading parameters from a saved configuration
-     * or command-line arguments, where each parameter is provided as a string.
-     * The number of elements in the input {@code strings} array is variable and
-     * depends on the `depth` of the image and the `vectorField` and `overlay`
-     * settings. Parameters related to Z-dimensions or vector field options are
-     * omitted from the string array if not applicable.
+     * @brief Reads positional Fiji macro tokens for the active image.
      *
-     * @param strings An array of strings containing the user input parameters
-     * in a specific order. The presence of parameters depends on the `depth`
-     * and other boolean flags. The order is:
-     * <ol>
-     * <li>`neighborhood_xy_radius` (int)</li>
-     * <li>If image has Z-depth (`depth > 1`):
-     * <ul>
-     * <li>`neighborhood_z_radius` (int)</li>
-     * <li>`z_axis_pixel_spacing_multiplier` (int)</li>
-     * </ul>
-     * </li>
-     * <li>`generate_heatmap` (boolean)</li>
-     * <li>`generate_vector_field` (boolean)</li>
-     * <li>`generate_coherence` (boolean)</li>
-     * <li>`save_vectors_to_file` (boolean)</li> * <li>If
-     * `generate_vector_field` is `true`:
-     * <ul>
-     * <li>`vector_field_spacing_xy` (int)</li>
-     * <li>If image has Z-depth (`depth > 1`):
-     * <ul>
-     * <li>`vector_field_spacing_z` (int)</li>
-     * </ul>
-     * </li>
-     * <li>`vector_field_magnitude` (int)</li>
-     * <li>If image has no Z-depth (`depth == 1`):
-     * <ul>
-     * <li>`overlay_vector_field` (boolean)</li>
-     * </ul>
-     * </li>
-     * </ul>
-     * </li>
-     * <li>`downsample_factor_xy` (int) - This parameter is present *unless*
-     * `generate_vector_field` is `true` AND `overlay_vector_field` is `true`
-     * (in which case its value is derived from `vector_field_spacing` and it is
-     * omitted from the command-line string).</li>
-     * <li>`downsample_factor_z` (int)</li>
-     * </ol>
-     * @param depth The depth (number of Z-slices) of the image stack.
-     * @param img the image
-     * @return A new {@code UserInput} object populated with the parsed values.
-     * @throws NumberFormatException if any string cannot be parsed into its
-     * corresponding numeric or boolean type.
-     * @throws ArrayIndexOutOfBoundsException if the {@code strings} array does
-     * not contain enough elements for the required parameters based on the
-     * logic.
+     * Read neighborhood geometry first, then heatmap, vector mode, coherence,
+     * and the raw export directory (or false). A drawn field adds spacing and
+     * length, plus an overlay switch in 2D. Sampling strides and the smoothing pass count
+     * come last. Z geometry, Z spacing and Z stride apply only to volumes.
+     *
+     * @param strings Macro tokens in that order, with inapplicable tokens omitted.
+     * @param img Active Fiji image whose slice count determines the dimension.
+     * @return Settings for analyzing the active image.
+     * @throws IllegalArgumentException If a token cannot be parsed as the expected type.
+     * @throws ArrayIndexOutOfBoundsException If a required token is missing.
      */
     public static UsrInput fromStrings(String[] strings, ImagePlus img) {
 
@@ -272,7 +228,7 @@ public class UsrInput {
                 overlay,
                 vectorFieldMagnitude,
                 vectorFieldSpacingXY,
-                vectorFieldSpacingZ, // This is a default value and not parsed from the string array
+                vectorFieldSpacingZ,
                 downSampleXY,
                 downSampleZ,
                 filter,

@@ -11,48 +11,19 @@ import java.nio.file.Paths;
 import javax.swing.SwingUtilities;
 
 /**
- *
+ * @brief Fiji entry point for the Neighborhood PIG dialog and macros.
+ * Use main() to launch a standalone analysis from a JSON file.
  * @author dov
  */
 public class FijiPlugin implements PlugIn {
 
     /**
-     * Executes the Neighborhood PIG plugin. This method is the entry point when
-     * the plugin is invoked from the Fiji/ImageJ user interface or via a macro.
-     * It can operate in two modes: by displaying a dialog for user input, or by
-     * parsing parameters directly from a provided string.
-     *
-     * <p>
-     * If the {@code string} argument is empty, a graphical user interface
-     * (dialog box) will be presented to the user to gather all necessary input
-     * parameters.
-     * </p>
-     * <p>
-     * If the {@code string} argument is not empty, it is expected to contain
-     * space-separated parameters that will be parsed directly. The structure
-     * and order of these parameters are critical and depend on the active
-     * image's dimensionality (2D or 3D) and the chosen output options (e.g.,
-     * generating a vector field).
-     * </p>
-     * <p>
-     * For the precise format and conditional inclusion of parameters when
-     * providing them as a string, please refer to the Javadoc of the
-     * {@link UsrInput#fromStrings(String[], ij.ImagePlus) UserInput.fromStrings} method.
-     * </p>
-     *
-     * @param string A string containing space-separated user input parameters,
-     * or an empty string to prompt the user with a dialog.
-     * @throws NullPointerException if no image is currently open in ImageJ when
-     * the plugin is launched.
-     * @throws NumberFormatException if any string parameter cannot be parsed
-     * into its corresponding numeric or boolean type when using string-based
-     * input.
-     * @throws ArrayIndexOutOfBoundsException if the {@code string} array does
-     * not contain enough elements for the required parameters based on the
-     * image properties and boolean flags.
-     * @throws RuntimeException for other issues during image processing or if
-     * internal parameters are inconsistent (e.g., spacing/downsample mismatch
-     * if vector field overlay is true).
+     * @brief Opens the dialog or runs a Fiji macro on the active image.
+     * @param string Empty to open the dialog, or one space-separated list of
+     *               macro tokens in the order accepted by UsrInput.fromStrings().
+     * @throws java.util.NoSuchElementException If a macro runs without an active image.
+     * @throws IllegalArgumentException If a macro token has an invalid type or value.
+     * @throws ArrayIndexOutOfBoundsException If a required macro token is missing.
      */
     @Override
     public void run(String string) {
@@ -68,7 +39,7 @@ public class FijiPlugin implements PlugIn {
     }
 
     /**
-     * Loads image J. This should be called if this is not being run from Fiji.
+     * @brief Starts ImageJ if needed and shows its toolbar when available.
      */
     public static void loadImageJ() {
         ImageJ ij = IJ.getInstance();
@@ -86,12 +57,21 @@ public class FijiPlugin implements PlugIn {
     }
 
     /**
-     * @brief Runs a standalone analysis from a UTF-8 JSON configuration file.
-     * @param args A single path to the configuration file.
+     * @brief Runs a standalone analysis using the settings in a UTF-8 JSON file.
+     *
+     * Relative input and raw export directories inside the file use its parent
+     * directory as their base. Wrong argument counts, file read failures and
+     * invalid settings are reported to standard error with exit status 2.
+     *
+     * @code{.sh}
+     * java -jar dist/NeighborhoodPIG.jar examples/op1.json
+     * @endcode
+     * @param args Exactly one element, the path to the configuration file.
+     * @see StandaloneConfig
      */
     public static void main(String[] args) {
         if (args.length != 1) {
-            System.err.println("Usage: java -jar NeighborhoodPIG.jar <config.json>");
+            System.err.println("Usage: java -jar dist/NeighborhoodPIG.jar <config.json>");
             System.exit(2);
         }
         try {
