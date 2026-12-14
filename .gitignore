@@ -3,10 +3,15 @@
 /dist/
 *.class
 *.log
+/ForClaud.txt
 
 # Written to the working directory when the plugin runs
 /N_PIG_images/
 /images/output/
+
+# Test images stay on local machines only; README screenshots stay tracked
+/images/*
+!/images/examples/
 
 # IDE and OS metadata
 /nbproject/private/
