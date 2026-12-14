@@ -1,5 +1,15 @@
+# Build output
 /build/
 /dist/
+*.class
 *.log
-images/
-N_PIG_images/
+
+# Written to the working directory when the plugin runs
+/N_PIG_images/
+/images/output/
+
+# IDE and OS metadata
+/nbproject/private/
+.idea/
+*Zone.Identifier
+.DS_Store
