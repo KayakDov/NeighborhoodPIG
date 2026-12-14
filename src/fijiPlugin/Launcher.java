@@ -50,7 +50,15 @@ public class Launcher implements Runnable {
     private final Save save;
 
     /**
-     * Constructs the launcher.
+     * @brief Creates a launcher using the output format selected in the input.
+     * @param ui Prepared image and analysis settings.
+     */
+    public Launcher(UsrInput ui) {
+        this(ui, ui.saveFormat);
+    }
+
+    /**
+     * @brief Creates a launcher with an explicit output format for this run.
      *
      * @param ui The user input.
      * @param save How the data should be saved.

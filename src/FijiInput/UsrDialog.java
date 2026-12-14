@@ -140,7 +140,7 @@ public class UsrDialog {
         if (gd.wasOKed()) {
 
             if (getIJFrontImage().isPresent()) {
-                new Thread(new Launcher(buildUsrInput(), Launcher.Save.fiji)).start();
+                new Thread(new Launcher(buildUsrInput())).start();
                 new UsrDialog(gd.getLocation());
             } else
                 IJ.error("NeighborhoodPIG", "No image found.");

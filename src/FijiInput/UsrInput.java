@@ -2,6 +2,7 @@ package FijiInput;
 
 import FijiInput.field.VF;
 import fijiPlugin.Dimensions;
+import fijiPlugin.Launcher.Save;
 import fijiPlugin.NeighborhoodDim;
 import ij.IJ;
 import ij.ImagePlus;
@@ -24,6 +25,9 @@ public class UsrInput {
 
     public final MyImagePlus img;
     public final Dimensions dim;
+
+    /** How the launcher presents or saves rendered images. */
+    public final Save saveFormat;
 
     /**
      * The dimensions of the neighborhood used for processing.
@@ -94,7 +98,7 @@ public class UsrInput {
     public final Optional<Integer> downSampleFactorZ;
 
     /**
-     * Constructs a UserInput object with the specified parameters.
+     * @brief Constructs analysis input for display in Fiji.
      *
      * @param img The image to be analyzed.
      * @param neighborhoodSize The dimensions of the neighborhood.
@@ -117,6 +121,33 @@ public class UsrInput {
             boolean useCoherence, Optional<Path> saveDatToDir, Optional<Boolean> vfOverlay,
             Optional<Integer> vfMag, Optional<Integer> vfSpacingXY, Optional<Integer> vfSpacingZ,
             int downSampleFactorXY, Optional<Integer> downSampleFactorZ, int filter, double tolerance) {
+        this(Save.fiji, img, neighborhoodSize, heatMap, vectorField, useCoherence, saveDatToDir,
+                vfOverlay, vfMag, vfSpacingXY, vfSpacingZ, downSampleFactorXY, downSampleFactorZ, filter, tolerance);
+    }
+
+    /**
+     * @brief Combines an open image with the settings supplied by the Fiji dialog or plug-in call.
+     * @param saveFormat Destination format for rendered images.
+     * @param img Active image.
+     * @param neighborhoodSize Voxel radii and relative slice spacing.
+     * @param heatMap Whether to render orientations.
+     * @param vectorField Vector drawing mode.
+     * @param useCoherence Whether to render coherence.
+     * @param saveDatToDir Optional directory for raw vector and coherence tables.
+     * @param vfOverlay Optional 2D overlay switch.
+     * @param vfMag Drawn vector length.
+     * @param vfSpacingXY Drawing spacing along X and Y.
+     * @param vfSpacingZ Drawing spacing in Z for a volume.
+     * @param downSampleFactorXY Analysis stride along X and Y.
+     * @param downSampleFactorZ Analysis stride in Z for a volume.
+     * @param filter Neighborhood-sum pass setting.
+     * @param tolerance Numerical tolerance used by the analysis.
+     */
+    private UsrInput(Save saveFormat, ImagePlus img, NeighborhoodDim neighborhoodSize, boolean heatMap,
+            VF vectorField, boolean useCoherence, Optional<Path> saveDatToDir, Optional<Boolean> vfOverlay,
+            Optional<Integer> vfMag, Optional<Integer> vfSpacingXY, Optional<Integer> vfSpacingZ,
+            int downSampleFactorXY, Optional<Integer> downSampleFactorZ, int filter, double tolerance) {
+        this.saveFormat = saveFormat;
         this.neighborhoodSize = neighborhoodSize;
         this.heatMap = heatMap;
         this.vectorField = vectorField;
@@ -131,16 +162,31 @@ public class UsrInput {
         this.downSampleFactorZ = downSampleFactorZ;
         this.filter = filter;
 
-        if (!validImage(img))
+        this.img = prepareImage(img);
+        dim = sampledDimensions();
+    }
+
+    /**
+     * @brief Converts the image to grayscale if necessary and crops it to full sampling strides.
+     * @param source Image supplied by Fiji or loaded from disk.
+     * @return The image stack used by the analysis.
+     */
+    private MyImagePlus prepareImage(ImagePlus source) {
+        if (!validImage(source))
             IJ.error("There's something wrong with your image.");
 
-        this.img = new MyImagePlus(img).crop(
-                downSampleXY(img.getHeight()),
-                downSampleXY(img.getWidth()),
-                downSampleZ(img.getNSlices())
-        );
-        img.setOpenAsHyperStack(true);
-        dim = this.img.dim().downSample(null, downSampleFactorXY, downSampleFactorZ.orElse(1));
+        MyImagePlus cropped = new MyImagePlus(source).crop(downSampleXY(source.getHeight()),
+                downSampleXY(source.getWidth()), downSampleZ(source.getNSlices()));
+        source.setOpenAsHyperStack(true);
+        return cropped;
+    }
+
+    /**
+     * @brief Computes the dimensions of the cropped stack at the configured strides.
+     * @return Dimensions used to sample the structure tensor.
+     */
+    private Dimensions sampledDimensions() {
+        return img.dim().downSample(null, downSampleFactorXY, downSampleFactorZ.orElse(1));
     }
 
     /**
@@ -221,6 +267,7 @@ public class UsrInput {
         System.out.println("--- Finished Parsing User Input ---");
 
         return new UsrInput(
+                Save.png,
                 img,
                 new NeighborhoodDim(xyR, zR, distBetweenAdjacentLayer),
                 heatMap,
@@ -242,31 +289,71 @@ public class UsrInput {
      * @brief Builds analysis input from a standalone JSON file and its image slices.
      * @param file Path to the UTF-8 configuration. Relative image and raw export
      *             directories resolve from the directory containing this file.
-     * @return Input containing the loaded stack and the validated analysis settings.
+     * @return Input containing the loaded stack, the analysis settings and the output format.
      * @throws IOException If the configuration file cannot be opened or read.
      * @throws IllegalArgumentException If the configuration is invalid or the
      *         image directory is missing or contains no supported slices.
-     * @see #fromJson(StandaloneConfig)
      */
     public static UsrInput fromJson(Path file) throws IOException {
-        return fromJson(StandaloneConfig.read(file));
+        JsonFields fields = JsonFields.read(file);
+        Path imageDirectory = fields.path("image_directory");
+        int depth = fields.integer("depth", 1);
+        return new UsrInput(fields, imageDirectory, depth);
     }
 
     /**
-     * @brief Builds analysis input from settings already read from JSON.
-     * @param config Validated configuration. The standalone launcher also uses
-     *               its save format to present the results.
-     * @return Input for a freshly opened stack, grouped by the configured frame depth.
-     * @throws IllegalArgumentException If the image directory is missing or
-     *         contains no supported slices.
+     * @brief Reads settings directly into this input, then opens the configured stack.
+     * @param fields JSON reader with the image directory and depth already consumed.
+     * @param imageDirectory Resolved directory of naturally ordered slices.
+     * @param depth Number of Z slices per frame.
+     * @throws IllegalArgumentException If settings are invalid or the image directory
+     *         is missing or contains no supported slices.
      */
-    public static UsrInput fromJson(StandaloneConfig config) {
-        ImagePlus image = ProcessImage.getImagePlus(config.imageDirectory.toString(), config.depth);
-        NeighborhoodDim neighborhood = new NeighborhoodDim(config.radiusXY, config.radiusZ, config.zMultiplier);
-        StandaloneConfig.VectorRendering vectors = config.rendering;
-        return new UsrInput(image, neighborhood, config.heatmap, vectors.mode, config.coherence,
-                config.vectorDirectory, vectors.overlay, vectors.magnitude, vectors.spacingXY, vectors.spacingZ,
-                config.downsampleXY, config.downsampleZ, config.smoothingPasses, defaultTolerance);
+    private UsrInput(JsonFields fields, Path imageDirectory, int depth) {
+        boolean hasZ = depth > 1;
+        saveFormat = fields.choice("save_format", Save.class);
+        neighborhoodSize = readJsonNeighborhood(fields, hasZ);
+        heatMap = fields.bool("heatmap");
+        coherence = fields.bool("coherence");
+        vectorField = fields.choice("vector_field", VF.class);
+        spacingXY = fields.integerIf("vector_spacing_xy", 2, vectorField.is());
+        spacingZ = fields.integerIf("vector_spacing_z", 2, vectorField.is() && hasZ);
+        vfMag = fields.integerIf("vector_magnitude", 2, vectorField.is());
+        overlay = vectorField.is() && !hasZ ? Optional.of(fields.bool("overlay")) : Optional.empty();
+        saveDatToDir = fields.optionalPath("vector_directory");
+        downSampleFactorXY = fields.integer("downsample_xy", 1);
+        downSampleFactorZ = fields.integerIf("downsample_z", 1, hasZ);
+        filter = fields.integer("smoothing_passes", 0);
+        tolerance = defaultTolerance;
+
+        fields.requireAllConsumed();
+        if (!hasMatchingOverlaySpacing())
+            throw new IllegalArgumentException("overlay requires downsample_xy to equal vector_spacing_xy.");
+        img = prepareImage(ProcessImage.getImagePlus(imageDirectory.toString(), depth));
+        dim = sampledDimensions();
+    }
+
+    /**
+     * @brief Reads neighborhood radii in voxels and the relative spacing for a volume.
+     * @param fields JSON reader containing the geometry settings.
+     * @param hasZ Whether this image has multiple slices per frame.
+     * @return Geometry for the structure tensor neighborhood.
+     * @throws IllegalArgumentException If a required radius or spacing is missing or invalid.
+     */
+    private static NeighborhoodDim readJsonNeighborhood(JsonFields fields, boolean hasZ) {
+        int xy = fields.integer("radius_xy", 0);
+        Optional<Integer> z = fields.integerIf("radius_z", 0, hasZ);
+        Optional<Double> scale = hasZ ? Optional.of(fields.positiveNumber("z_multiplier")) : Optional.empty();
+        return new NeighborhoodDim(xy, z, scale);
+    }
+
+    /**
+     * @brief Checks that drawn vectors align with sampled pixels when an overlay is requested.
+     * @return True when the overlay is disabled or its spacing matches the analysis strides.
+     */
+    private boolean hasMatchingOverlaySpacing() {
+        return !overlay.orElse(false) || (downSampleFactorXY == spacingXY.get()
+                && Objects.equals(downSampleFactorZ.orElse(0), spacingZ.orElse(0)));
     }
 
     /**
@@ -281,7 +368,7 @@ public class UsrInput {
                 && spacingZ.orElse(2) > 1
                 && vfMag.orElse(2) > 1
                 && tolerance > 0
-                && (!overlay.orElse(false) || (downSampleFactorXY == spacingXY.get() && Objects.equals(downSampleFactorZ.orElse(0), spacingZ.orElse(0))))
+                && hasMatchingOverlaySpacing()
                 && downSampleFactorXY >= 1
                 && downSampleFactorZ.orElse(2) >= 1;
     }

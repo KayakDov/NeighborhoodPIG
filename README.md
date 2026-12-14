@@ -192,7 +192,7 @@ Beyond speed, Neighborhood PIG extends its capabilities to the third dimension. 
 From the repository root, build the JAR and pass it one UTF-8 JSON file. The file contains all analysis settings. Keep the generated `dist/lib/` directory beside the JAR.
 
 ```sh
-ant jar
+ant clean jar
 java -jar dist/NeighborhoodPIG.jar examples/op1.json
 ```
 
@@ -235,7 +235,12 @@ Relative paths in `image_directory` and `vector_directory` start in the JSON fil
 
 Field order is arbitrary. Supply each required field once and omit inapplicable fields. Names and enum values are case-sensitive. Invalid configurations are reported on standard error with exit status 2.
 
-Java callers can validate the settings and load the stack with `UsrInput.fromJson(Paths.get("examples/op1.json"))`. To run the analysis with the file's output format, use `StandaloneConfig config = StandaloneConfig.read(path)` followed by `new Launcher(UsrInput.fromJson(config), config.saveFormat).run()`. [UsrInput.java](src/FijiInput/UsrInput.java)
+In Java, `UsrInput.fromJson` reads the file once, validates the settings and loads the image stack. The launcher uses the output format stored in the returned input.
+
+```java
+UsrInput input = UsrInput.fromJson(Paths.get("examples/op1.json"));
+new Launcher(input).run();
+```
 
 The JAR uses minimal-json 0.9.5. Its MIT license is included in the bundled dependency. [minimal-json source](https://github.com/ralfstx/minimal-json/tree/0.9.5)
 

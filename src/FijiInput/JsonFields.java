@@ -10,8 +10,10 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * @brief Reads named values from the top-level object of a run configuration.
@@ -23,6 +25,8 @@ import java.util.Map;
 final class JsonFields {
     /** Fields still available to the reader, in file order for diagnostics. */
     private final Map<String, JsonValue> remaining = new LinkedHashMap<>();
+    /** Parent directory of the JSON file, used to resolve relative paths. */
+    private final Path directory;
 
     /**
      * @brief Opens a UTF-8 configuration and indexes its top-level fields.
@@ -38,7 +42,7 @@ final class JsonFields {
             if (!value.isObject()) {
                 throw new IllegalArgumentException("Expected a JSON object.");
             }
-            return new JsonFields(value.asObject());
+            return new JsonFields(value.asObject(), file.toAbsolutePath().getParent());
         } catch (ParseException ex) {
             throw new IllegalArgumentException("Invalid JSON: " + ex.getMessage(), ex);
         }
@@ -47,9 +51,11 @@ final class JsonFields {
     /**
      * @brief Indexes members by name for lookup in any order.
      * @param object Parsed top-level configuration object.
+     * @param directory Absolute path to the directory containing the file.
      * @throws IllegalArgumentException If two members have the same name.
      */
-    private JsonFields(JsonObject object) {
+    private JsonFields(JsonObject object, Path directory) {
+        this.directory = directory;
         for (JsonObject.Member member : object) {
             if (remaining.put(member.getName(), member.getValue()) != null) {
                 throw new IllegalArgumentException("Duplicate field: " + member.getName());
@@ -83,6 +89,43 @@ final class JsonFields {
             throw new IllegalArgumentException(name + " must be a nonempty string.");
         }
         return value.asString();
+    }
+
+    /**
+     * @brief Reads a case-sensitive enum constant by name.
+     * @tparam E Enumeration defining the available choices.
+     * @param name Required string field.
+     * @param type Class containing the allowed constants.
+     * @return The matching constant.
+     * @throws IllegalArgumentException If the field is missing or its value is invalid.
+     */
+    <E extends Enum<E>> E choice(String name, Class<E> type) {
+        String value = string(name);
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException(name + " must be one of " + Arrays.toString(type.getEnumConstants()));
+        }
+    }
+
+    /**
+     * @brief Resolves a path relative to the JSON file.
+     * @param name Required path field.
+     * @return The normalized absolute path.
+     * @throws IllegalArgumentException If the field is missing or the value is not a valid path string.
+     */
+    Path path(String name) {
+        return directory.resolve(string(name)).normalize();
+    }
+
+    /**
+     * @brief Reads an optional path relative to the JSON file.
+     * @param name Optional path field.
+     * @return The resolved path, or empty when omitted or set to null.
+     * @throws IllegalArgumentException If the supplied value is not a valid path string.
+     */
+    Optional<Path> optionalPath(String name) {
+        return absentOrNull(name) ? Optional.empty() : Optional.of(path(name));
     }
 
     /**
@@ -122,6 +165,19 @@ final class JsonFields {
     }
 
     /**
+     * @brief Reads an integer when its setting applies to this run.
+     * @param name JSON field name.
+     * @param minimum Inclusive lower bound.
+     * @param enabled Whether the setting is required.
+     * @return The value when enabled, otherwise empty. An inapplicable field
+     *         stays unread for requireAllConsumed() to report.
+     * @throws IllegalArgumentException If an enabled field is missing or invalid.
+     */
+    Optional<Integer> integerIf(String name, int minimum, boolean enabled) {
+        return enabled ? Optional.of(integer(name, minimum)) : Optional.empty();
+    }
+
+    /**
      * @brief Reads a strictly positive, finite number for a scale factor.
      * @param name Required numeric field.
      * @return Its value as a double.
@@ -142,7 +198,7 @@ final class JsonFields {
      * @return True for an absent field or an explicit null. A null is consumed.
      *         False leaves the supplied value available to a typed accessor.
      */
-    boolean absentOrNull(String name) {
+    private boolean absentOrNull(String name) {
         JsonValue value = remaining.get(name);
         if (value != null && !value.isNull()) {
             return false;

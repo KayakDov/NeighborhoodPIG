@@ -1,6 +1,5 @@
 package fijiPlugin;
 
-import FijiInput.StandaloneConfig;
 import FijiInput.UsrDialog;
 import FijiInput.UsrInput;
 import ij.IJ;
@@ -35,7 +34,7 @@ public class FijiPlugin implements PlugIn {
             else
                 IJ.error("Your must select an image.");
         else
-            new Launcher(UsrInput.fromStrings(string.split(" "), UsrDialog.getIJFrontImage().get()), Launcher.Save.png).run();
+            new Launcher(UsrInput.fromStrings(string.split(" "), UsrDialog.getIJFrontImage().get())).run();
 
     }
 
@@ -68,7 +67,7 @@ public class FijiPlugin implements PlugIn {
      * java -jar dist/NeighborhoodPIG.jar examples/op1.json
      * @endcode
      * @param args Exactly one element, the path to the configuration file.
-     * @see UsrInput#fromJson(StandaloneConfig)
+     * @see UsrInput#fromJson(java.nio.file.Path)
      */
     public static void main(String[] args) {
         if (args.length != 1) {
@@ -76,9 +75,8 @@ public class FijiPlugin implements PlugIn {
             System.exit(2);
         }
         try {
-            StandaloneConfig config = StandaloneConfig.read(Paths.get(args[0]));
-            UsrInput input = UsrInput.fromJson(config);
-            new Launcher(input, config.saveFormat).run();
+            UsrInput input = UsrInput.fromJson(Paths.get(args[0]));
+            new Launcher(input).run();
         } catch (IOException | IllegalArgumentException ex) {
             System.err.println(args[0] + ": " + ex.getMessage());
             System.exit(2);
