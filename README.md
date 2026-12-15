@@ -218,6 +218,8 @@ For a 2D example using the included test image, save this as `run-2d.json` in th
 }
 ```
 
+Raw vector and coherence tables use zero-based input voxel coordinates. For example, `downsample_xy = 2` labels X and Y samples `0, 2, 4, …` regardless of vector display spacing. Earlier versions used display spacing for these labels.
+
 Relative paths in `image_directory` and `vector_directory` start in the JSON file's directory. Rendered PNG and TIFF images go under `N_PIG_images/` in the working directory where Java was started.
 
 | JSON field | Value | When to supply it |

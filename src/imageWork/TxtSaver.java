@@ -3,6 +3,7 @@ package imageWork;
 import JCudaWrapper.array.Pointer.to2d.P2dToF2d;
 import JCudaWrapper.resourceManagement.Handle;
 import MathSupport.Point3d;
+import FijiInput.UsrInput;
 import fijiPlugin.Dimensions;
 import java.io.FileNotFoundException;
 
@@ -29,6 +30,18 @@ public class TxtSaver {
     private final Path dstDir;
     private final int scaleXY, scaleZ;
     private final double tolerance;
+
+    /**
+     * @brief Exports sampled grid locations in zero-based input voxel coordinates.
+     * @param input Analysis settings with a raw export directory.
+     * @param vectors Sampled orientation vectors.
+     * @param coherence Sampled coherence values.
+     * @param handle GPU handle used when reading samples.
+     */
+    public TxtSaver(UsrInput input, P2dToF2d vectors, P2dToF2d coherence, Handle handle) {
+        this(input.dim, vectors, handle, input.saveDatToDir.get(), input.downSampleFactorXY,
+                input.downSampleFactorZ.orElse(1), coherence, input.tolerance);
+    }
 
     /**
      * Constructs a new VectorDataSaver.

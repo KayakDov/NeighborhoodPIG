@@ -157,7 +157,7 @@ public class Launcher implements Runnable {
             appendHM(coh, np.getCoherenceHeatMap(ui.tolerance), 0, 1, es);
 
         if (ui.saveDatToDir.isPresent())
-            new TxtSaver(ui.dim, np.stm.getVectors(), handle, ui.saveDatToDir.get(), ui.spacingXY.orElse(1), ui.spacingZ.orElse(1), np.stm.coherence, ui.tolerance).saveAllVectors();
+            new TxtSaver(ui, np.stm.getVectors(), np.stm.coherence, handle).saveAllVectors();
 
         return depth;
     }
