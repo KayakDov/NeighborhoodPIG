@@ -1151,8 +1151,14 @@ public:
     __device__ void setEVec(const Matrix2x2& mat, const double eVal, int vecInd) {
         if(fabs(mat(1, 0)) > tolerance) set(eVal - mat(1, 1), mat(1, 0));
         else if(fabs(mat(0, 1)) > tolerance) set(mat(0, 1), eVal - mat(0, 0));
-        else if(vecInd) set(1, 0);
-        else set(0, 1);
+        else {
+            // On a diagonal tensor, the X and Y eigenvalues are xx and yy.
+            // Preserve the existing orthogonal basis when the values are tied.
+            bool xIsSmaller = mat(0, 0) <= mat(1, 1);
+            bool chooseX = vecInd == 1 ? xIsSmaller : !xIsSmaller;
+            if (chooseX) set(1, 0);
+            else set(0, 1);
+        }
 
         normalize();
     }
