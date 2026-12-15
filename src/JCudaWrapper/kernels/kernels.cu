@@ -107,13 +107,12 @@ public:
 	    return array[page(ind)][word(ind)];
 	}
 
-    __device__ T& operator()(const GridInd4d& ind, const int xOffset, const int yOffset, const int zOffset){
-	    return array[page(ind) + zOffset][word(ind) + xOffset * xyLd(ind.frame, ind.layer) + yOffset];
-	}
+    /** @brief Locates an offset element using the destination slice's column pitch. */
+    __device__ T& atOffset(const GridInd4d& ind, int dx, int dy, int dz) const {
+        const int layer = ind.layer + dz;
+        return array[page(layer, ind.frame)][word(ind.col + dx, ind.row + dy, layer, ind.frame)];
+    }
 
-    __device__ T operator()(const GridInd4d& ind, const int xOffset, const int yOffset, const int zOffset) const{
-	    return array[page(ind) + zOffset][word(ind) + xOffset * xyLd(ind.frame, ind.layer) + yOffset];
-	}
 };
 
 template <typename T>
@@ -138,11 +137,11 @@ public:
         data(data), ind0(ind0), xStride(xStride), yStride(yStride), zStride(zStride) {}
 
     __device__ T& operator[](int i){
-        return data(ind0, i * xStride, i * yStride, i * zStride);
+        return data.atOffset(ind0, i * xStride, i * yStride, i * zStride);
     }
 
     __device__ T operator[](int i) const{
-        return data(ind0, i * xStride, i * yStride, i * zStride);
+        return data.atOffset(ind0, i * xStride, i * yStride, i * zStride);
     }
 };
 
@@ -939,8 +938,7 @@ public:
      */
     __device__ float zenith(){
         if(isnan(data[0]) || lengthSquared() <= tolerance) return nan("");
-        else if(data[2] >= 1 - tolerance) return 0;
-        else if(data[2] <= tolerance - 1) return M_PI;
+        else if(fabs(data[2]) >= 1 - tolerance) return 0;
         else return acos(fabs(data[2]));
     }
 
