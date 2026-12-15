@@ -50,14 +50,7 @@ If you have opened a stack that represents multiple frames (e.g., time-lapse dat
 
 ### Optional Gaussian prefilter in Fiji
 
-For noisy or thin fibers, try a light Gaussian blur on a copy of the image before running Neighborhood PIG. Compare the orientations with those from the original image, particularly where nearby fibers approach one another.
-
-1. Choose `Image > Duplicate...`. For a volume, duplicate the full stack. Convert the copy using `Image > Type > 32-bit` to retain fractional intensities during filtering.
-2. For a 2D image, choose `Process > Filters > Gaussian Blur...` and try a sigma of **0.8 pixels** as a starting point. If the dialog offers scaled units, leave them unchecked for this pixel value.
-3. For a volume, use `Process > Filters > Gaussian Blur 3D...`. For equal physical smoothing in all directions, divide the desired physical sigma by the voxel spacing on each axis. With cubic voxels, try **X = 0.8, Y = 0.8, Z = 0.8**. For the OP_1 stack, adjacent slices are 3.03 times farther apart than adjacent XY pixels, so use **X = 0.8, Y = 0.8, Z = 0.264** (0.8 / 3.03).
-4. Run Neighborhood PIG on the filtered copy. For reproducibility, record the voxel spacing, Gaussian sigmas, neighborhood radii, and smoothing pass count. The Gaussian acts on image intensities before differentiation. The plugin’s smoothing passes act on gradient products afterward.
-
-[Fiji/ImageJ Gaussian Blur 3D documentation](https://imagej.net/ij/plugins/gaussian-blur-3d/index.html)
+For noisy or thin fibers, try a Gaussian blur on a 32-bit copy before running Neighborhood PIG. Under `Process > Filters`, choose `Gaussian Blur...` for 2D or `Gaussian Blur 3D...` for a volume. Start with σ = 0.8 XY pixels. For equal physical smoothing, divide that value by the Z-to-XY spacing ratio (OP_1: X = Y = 0.8, Z ≈ 0.264).
 
 ### 3. Select the Neighborhood PIG Plugin
 
