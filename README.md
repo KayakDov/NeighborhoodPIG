@@ -250,6 +250,8 @@ new Launcher(input).run();
 
 The JAR uses minimal-json 0.9.5. Its MIT license is included in the bundled dependency. [minimal-json source](https://github.com/ralfstx/minimal-json/tree/0.9.5)
 
+To check 3D fiber directions on cubic voxels, run `python3 test/check_pig_isotropic.py --repo .` after building the JAR. The test requires NumPy and Pillow.
+
 ## Running Neighborhood PIG Programmatically (from Macros or Scripts)
 
 Inside Fiji, `run("Neighborhood PIG", options)` operates on the active image. Separate the following tokens with single spaces, in the order shown. Skip rows that do not apply. A macro that passes an empty string opens the dialog.

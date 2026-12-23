@@ -521,7 +521,7 @@ __device__ T sq(T x) {
 }
 
 /**
- * Represents a 3x3 symmetric matrix in column-major format.
+ * Represents a symmetric 3x3 matrix indexed by row and column.
  */
 class Matrix3x3 {
 private:
@@ -584,24 +584,6 @@ public:
     }
 
     /**
-     * Subtracts the val from each element on the diagnal of this matrix, changing this matrix.
-     * @param val The value to be subtracted from each element of this matrix.
-     */
-    __device__ void subtractFromDiag(double val){
-        mat[0][0] -= val; mat[1][1] -= val; mat[2][2] -= val;
-    }
-
-    /**
-     * @brief Access an element in the matrix by row and column index.
-     * @param row Row index.
-     * @param col Column index.
-     * @return Reference to the element at the specified row and column.
-     */
-    __device__ double& operator()(int row, int col) {
-        return mat[row][col];
-    }
-
-    /**
      * @brief Access a const element in the matrix by row and column index.
      * @param row Row index.
      * @param col Column index.
@@ -609,84 +591,6 @@ public:
      */
     __device__ double operator()(int row, int col) const {
         return mat[row][col];
-    }
-
-    /**
-     * @brief Subtracts a scaled row from another row.
-     * @param minuendInd Index of the row to be updated.
-     * @param subtrahendInd Index of the row to subtract.
-     * @param scale Scaling factor.
-     * @param The value at this column will be set to 0.  Perform subtraction to the right.
-     */
-    __device__ void subtractRow(int minuendInd, int subtrahendInd, double scale, int startCol) {
-        mat[minuendInd][startCol] = 0;
-        for (int x = startCol + 1; x < 3; x++)
-			mat[minuendInd][x] = ::fma(-scale, mat[subtrahendInd][x], mat[minuendInd][x]);
-
-
-    }
-
-    /**
-     * @brief Swaps two rows of the matrix.
-     * @param i First row index.
-     * @param j Second row index.
-     * @param startCol begin swaping with this column and proceed to the right.
-     */
-    __device__ void swapRows(int i, int j, int startCol) {
-        for(int k = startCol; k < 3; k++) swap(mat[i][k], mat[j][k]);
-    }
-
-    /**
-     * Scales the row so that the element at the startCol is one and every element after is times one over that element.
-     * @param row the row to be scaled.
-     * @startCol the column index of the first non zero element of the row.
-     */
-    __device__ void scaleRow(int row, int startCol){
-
-	double inv = 1/mat[row][startCol];
-    	mat[row][startCol] = 1;
-    	for(int i = startCol + 1; i < 3; i++) mat[row][i] *= inv;
-
-    }
-
-
-    /**
-     * @brief Perform row echelon work for a specific row and column.
-     * @param row Current row index.
-     * @param col Current column index.
-     * @return True if a pivot was found, false otherwise.
-     */
-    __device__ bool reduceToRowEchelon(const int row, const int col) {
-
-        MaxAbs maxPivot(row, fabs(mat[row][col]));
-
-	for (int y = row + 1; y < 3; y++) maxPivot.challenge(y, mat[y][col]);
-
-        if (maxPivot.getVal() <= tolerance) return false;
-
-        if (maxPivot.getArg() != row) swapRows(maxPivot.getArg(), row, col);
-
-        scaleRow(row, col);
-
-        for (int y = row + 1; y < 3; y++)
-			if(fabs(mat[y][col]) > tolerance) subtractRow(y, row, mat[y][col], col);
-
-        return true;
-    }
-
-    /**
-     * @brief Perform row echelon reduction on the matrix.
-     * @return Number of free variables found during the reduction.
-     */
-    __device__ int rowEchelon() {
-        int numFreeVariables = 0;
-        int row = 0;
-
-        for (int col = 0; col < 3; col++)
-            if (reduceToRowEchelon(row, col)) row++;
-            else numFreeVariables++;
-
-        return numFreeVariables;
     }
 
     /**
@@ -864,7 +768,7 @@ public:
         return isnan(data[0]) || isnan(data[1]) || isnan(data[2]);
     }
 
-        /**
+    /**
      * @brief Calculates the squared length (magnitude) of the vector.
      * @return The squared length of the vector.
      */
@@ -872,57 +776,68 @@ public:
         return sq(data[0]) + sq(data[1]) + sq(data[2]);
     }
 
-    /**
-     * @brief Calculates the length (magnitude) of the vector.
-     * @return The length of the vector.
-     */
-    __device__ double length() const {
-        return sqrtf(lengthSquared());
-    }
-
-    /**
-     * @brief Normalizes the vector in-place, setting its length to 1.
-     * Also, if the y value is less than 0, the vector is mulitplied by -1;
-     * If the vector's length is zero, it remains unchanged.
-     */
+    /** @brief Normalize the axis and choose the positive Y, then X, then Z sign convention. */
     __device__ void normalize() {
-        double len = length();
-        if (len > 0.0f) {
-            double invLen = 1.0 / len;
-            data[0] *= invLen;
-            data[1] *= invLen;
-            data[2] *= invLen;
-            if(data[1] < 0 || (data[1] == 0 && (data[0] < 0 || (data[0] == 0 && data[2] < 0))))
-                for(int i = 0; i < 3; i++) data[i] *= -1;
+        double length = sqrt(lengthSquared());
+        if (!(length > 0.0)) {
+            set(NAN, NAN, NAN);
+            return;
         }
-
+        double scale = 1.0 / length;
+        if (data[1] < 0 || (data[1] == 0 && (data[0] < 0 || (data[0] == 0 && data[2] < 0))))
+            scale = -scale;
+        for (int i = 0; i < 3; ++i) data[i] *= scale;
     }
 
     /**
-     * @brief Computes an eigenvector based on the number of free variables after row reduction
-     * of a matrix (A - lambda * I), where lambda is an eigenvalue.
+     * @brief Select the column with the largest absolute diagonal cofactor of a symmetric matrix.
      *
-     * This method sets the components of this Vec3 object to represent the eigenvector.
-     * The eigenvector is determined based on the number of free variables found during
-     * the row echelon form reduction of the matrix and the index of the eigenvalue being considered.
-     *
-     * @param mat The 3x3 matrix (A - lambda * I) in row-major format after row reduction.
-     * @param freeVariables The number of free variables resulting from the row reduction.
-     * @param eigenInd The index of the eigenvalue (0, 1, or 2) for which the eigenvector is being computed.
+     * At a simple eigenvalue the adjugate of A - lambda I is a scalar multiple
+     * of v v^T. Its largest diagonal entry in magnitude selects the column with
+     * the strongest component along the desired eigenvector v.
+     * @param xx Shifted and scaled XX entry.
+     * @param xy Scaled XY entry.
+     * @param xz Scaled XZ entry.
+     * @param yy Shifted and scaled YY entry.
+     * @param yz Scaled YZ entry.
+     * @param zz Shifted and scaled ZZ entry.
      */
-    __device__ void setEVec(const Matrix3x3& mat, int freeVariables, int eigenInd) {
-        double smTol = 1e-6;
+    __device__ void setFromCofactors(double xx, double xy, double xz, double yy, double yz, double zz) {
+        double cxx = ::fma(yy, zz, -yz * yz);
+        double cyy = ::fma(xx, zz, -xz * xz);
+        double czz = ::fma(xx, yy, -xy * xy);
+        MaxAbs largest(0, cxx);
+        largest.challenge(1, cyy);
+        largest.challenge(2, czz);
 
-        if(freeVariables == 1){
-            if (fabs(mat(0, 0)) <= smTol) set(1, 0, 0);
-            else if (fabs(mat(1, 1)) <= smTol) set(-mat(0, 1) / mat(0, 0), 1, 0);
-            else {
-                data[2] = 1;
-                data[1] = -mat(1, 2) / mat(1, 1);
-                data[0] = (-mat(0, 2) - mat(0, 1) * data[1]) / mat(0, 0);
-            }
-            normalize();
-        } else set(NAN, NAN, NAN);
+        double cxy = ::fma(xz, yz, -xy * zz);
+        double cxz = ::fma(xy, yz, -xz * yy);
+        double cyz = ::fma(xy, xz, -xx * yz);
+        if (largest.getArg() == 0) set(cxx, cxy, cxz);
+        else if (largest.getArg() == 1) set(cxy, cyy, cyz);
+        else set(cxz, cyz, czz);
+    }
+
+    /**
+     * @brief Compute a unit axis for a separated eigenvalue of a symmetric tensor.
+     * @param mat Original structure tensor.
+     * @param values Eigenvalues in descending order.
+     * @param index Requested eigenvalue index, from 0 (largest) to 2 (smallest).
+     *
+     * Divide the shifted tensor by its spectral span before forming products.
+     * This scalar leaves the axis invariant as neighborhood sums grow. A repeated
+     * eigenvalue has no unique axis and is reported with NaN components.
+     */
+    __device__ void setEigenvector(const Matrix3x3& mat, const Vec3& values, int index) {
+        if (!values.isSeparated(index)) {
+            set(NAN, NAN, NAN);
+            return;
+        }
+        double lambda = values[index];
+        double scale = 1.0 / (values[0] - values[2]);
+        setFromCofactors((mat(0, 0) - lambda) * scale, mat(0, 1) * scale, mat(0, 2) * scale,
+                         (mat(1, 1) - lambda) * scale, mat(1, 2) * scale, (mat(2, 2) - lambda) * scale);
+        normalize();
     }
 
     /**
@@ -951,12 +866,10 @@ public:
         sortDescending();
     }
 
-    /**
-     * The multiplicity at the requested index.
-     * @param the index of the desired multiplicity.
-     */
-    __device__ int multiplicity(int ind){
-        return (data[0] == data[ind]) + (data[1] == data[ind]) + (data[2] == data[ind]) - 1;
+    /** @brief Whether each adjacent eigenvalue differs from the requested one by more than the tolerance. */
+    __device__ bool isSeparated(int index) const {
+        return (index == 0 || data[index - 1] - data[index] > tolerance)
+            && (index == 2 || data[index] - data[index + 1] > tolerance);
     }
 
     __device__ double coherence(){
@@ -1051,10 +964,8 @@ extern "C" __global__ void eigenBatch3d(
     Array4d<float> coherence(coherenceData, ldCoh, ldldCoh, ldPtrCoh);
     coherence[idSmall] = (ortho?-1:1)*(float)eVals.coherence();
 
-    mat.subtractFromDiag(eVals[eigenInd]);
-
     Vec3 vec(1e-5);
-    vec.setEVec(mat, mat.rowEchelon(), eigenInd);
+    vec.setEigenvector(mat, eVals, eigenInd);
 
     Array4d<float> eVecs(eVecsData, ldEVec, ldldEVec, ldPtrEVec);
     GridInd4d eVecInd(idSmall.row * 3, idSmall.col, idSmall.layer, idSmall.frame);
